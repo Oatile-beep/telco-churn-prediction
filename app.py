@@ -2,16 +2,21 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import joblib
+from xgboost import XGBClassifier
 
 st.set_page_config(page_title="Customer Churn Predictor", layout="centered")
 
 st.title("🚪 Telco Customer Churn Risk Predictor")
 st.markdown("Input customer account parameters below to compute real-time churn probability.")
 
-# Load saved artifacts
+# Load saved artifacts safely
 @st.cache_resource
 def load_artifacts():
-    model = joblib.load('xgb_churn_model.pkl')
+    # Load native XGBoost model
+    model = XGBClassifier()
+    model.load_model('xgb_churn_model.json')
+    
+    # Load preprocessor
     preprocessor = joblib.load('preprocessor.pkl')
     return model, preprocessor
 
