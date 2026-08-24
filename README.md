@@ -36,6 +36,12 @@ Customer acquisition costs significantly exceed retention costs. The goal of thi
 
 ---
 
+## 🚀 Live Demo
+
+Access the interactive web app here: **[Telco Churn Risk Predictor App](https://telco-churn-prediction-42akhmskwqym79cgzwtwph.streamlit.app/)**
+
+---
+
 ## 💻 Environment Setup
 
 ```bash
