@@ -6,3 +6,5 @@ imbalanced-learn
 shap
 matplotlib
 seaborn
+streamlit
+joblib
