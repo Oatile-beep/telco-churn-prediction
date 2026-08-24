@@ -1,7 +1,8 @@
 import streamlit as st
 import pandas as pd
 import numpy as np
-import joblib
+from sklearn.preprocessing import StandardScaler, OneHotEncoder
+from sklearn.compose import ColumnTransformer
 from xgboost import XGBClassifier
 
 st.set_page_config(page_title="Customer Churn Predictor", layout="centered")
@@ -9,20 +10,36 @@ st.set_page_config(page_title="Customer Churn Predictor", layout="centered")
 st.title("🚪 Telco Customer Churn Risk Predictor")
 st.markdown("Input customer account parameters below to compute real-time churn probability.")
 
-# Load saved artifacts safely
+# Load raw dataset & XGBoost model, then fit preprocessor in-memory
 @st.cache_resource
-def load_artifacts():
-    # Load native XGBoost model
+def load_pipeline():
+    # 1. Fetch reference data to fit preprocessor dynamically
+    url = "https://raw.githubusercontent.com/IBM/telco-customer-churn-on-icp4d/master/data/Telco-Customer-Churn.csv"
+    df = pd.read_csv(url)
+    df['TotalCharges'] = pd.to_numeric(df['TotalCharges'].str.strip(), errors='coerce')
+    df['TotalCharges'] = df['TotalCharges'].fillna(df['TotalCharges'].median())
+    df.drop(columns=['customerID', 'Churn'], inplace=True)
+    
+    num_cols = df.select_dtypes(include=['int64', 'float64']).columns.tolist()
+    cat_cols = df.select_dtypes(include=['object']).columns.tolist()
+    
+    preprocessor = ColumnTransformer(
+        transformers=[
+            ('num', StandardScaler(), num_cols),
+            ('cat', OneHotEncoder(drop='first', sparse_output=False), cat_cols)
+        ]
+    )
+    preprocessor.fit(df)
+    
+    # 2. Load trained XGBoost model from native JSON
     model = XGBClassifier()
     model.load_model('xgb_churn_model.json')
     
-    # Load preprocessor
-    preprocessor = joblib.load('preprocessor.pkl')
     return model, preprocessor
 
-model, preprocessor = load_artifacts()
+model, preprocessor = load_pipeline()
 
-# User Input Form
+# Sidebar Inputs
 st.sidebar.header("Customer Profile Settings")
 
 gender = st.sidebar.selectbox("Gender", ["Male", "Female"])
@@ -50,7 +67,7 @@ payment_method = st.sidebar.selectbox(
 monthly_charges = st.sidebar.number_input("Monthly Charges ($)", value=65.0, step=1.0)
 total_charges = st.sidebar.number_input("Total Charges ($)", value=float(tenure * monthly_charges), step=10.0)
 
-# Construct Input DataFrame
+# Construct Input Dataframe
 input_dict = {
     'gender': gender,
     'SeniorCitizen': senior_citizen,
@@ -75,17 +92,11 @@ input_dict = {
 
 input_df = pd.DataFrame([input_dict])
 
-# Inference Execution
 if st.button("Predict Churn Risk"):
-    # Preprocess input features
     processed_input = preprocessor.transform(input_df)
-    
-    # Generate probability
     churn_prob = model.predict_proba(processed_input)[0][1]
     
     st.subheader("Prediction Result")
-    
-    # Display Risk Level Metric
     st.metric(label="Churn Probability", value=f"{churn_prob * 100:.1f}%")
     
     if churn_prob >= 0.5:
